@@ -11,8 +11,8 @@ public class HalamanAdmin extends JFrame {
     private final Color HIJAU    = new Color(16, 185, 129);
     private final Color MERAH    = new Color(239, 68, 68);
 
-    private DefaultTableModel modelAlat;
-    private DefaultTableModel modelPinjam;
+    private final DefaultTableModel modelAlat;
+    private final DefaultTableModel modelPinjam;
 
     public HalamanAdmin() {
         setTitle("SIMUSIK - Halaman Admin");
@@ -22,16 +22,20 @@ public class HalamanAdmin extends JFrame {
         setLayout(new BorderLayout());
         getContentPane().setBackground(BG_GELAP);
 
+        // Header
         JPanel top = new JPanel(new BorderLayout());
         top.setBackground(BG_PANEL);
-        top.setBorder(new CompoundBorder(new MatteBorder(0, 0, 2, 0, CYAN), new EmptyBorder(12, 20, 12, 20)));
+        top.setBorder(new CompoundBorder(
+                new MatteBorder(0, 0, 2, 0, CYAN),
+                new EmptyBorder(12, 20, 12, 20)
+        ));
+
         JLabel judul = new JLabel("HALAMAN ADMIN - KELOLA ALAT & PEMINJAMAN");
         judul.setFont(new Font("Segoe UI", Font.BOLD, 17));
         judul.setForeground(CYAN);
 
         JButton btnKeluar = new JButton("Keluar");
-        btnKeluar.setBackground(MERAH);
-        btnKeluar.setForeground(Color.WHITE);
+        styleButton(btnKeluar, MERAH, Color.WHITE);
         btnKeluar.addActionListener(e -> {
             new HalamanLogin().setVisible(true);
             dispose();
@@ -43,6 +47,7 @@ public class HalamanAdmin extends JFrame {
 
         JTabbedPane tabs = new JTabbedPane();
 
+        // Tab 1: Kelola Alat Musik
         JPanel tabAlat = new JPanel(new BorderLayout(12, 12));
         tabAlat.setBackground(BG_GELAP);
         tabAlat.setBorder(new EmptyBorder(14, 18, 14, 18));
@@ -51,13 +56,12 @@ public class HalamanAdmin extends JFrame {
         form.setBackground(BG_PANEL);
         form.setBorder(new EmptyBorder(10, 10, 10, 10));
 
-        JTextField txtKode  = new JTextField("GTR-02");
-        JTextField txtNama  = new JTextField("Gibson Les Paul");
+        JTextField txtKode = new JTextField("GTR-02");
+        JTextField txtNama = new JTextField("Gibson Les Paul");
         JComboBox<String> cmbJenis = new JComboBox<>(new String[]{"Gitar", "Keyboard", "DrumSet", "Bass"});
         JTextField txtTarif = new JTextField("60000");
         JButton btnTambah = new JButton("+ Tambah Alat");
-        btnTambah.setBackground(CYAN);
-        btnTambah.setForeground(BG_GELAP);
+        styleButton(btnTambah, CYAN, BG_GELAP);
 
         form.add(txtKode);
         form.add(txtNama);
@@ -65,28 +69,69 @@ public class HalamanAdmin extends JFrame {
         form.add(txtTarif);
         form.add(btnTambah);
 
-        modelAlat = new DefaultTableModel(new String[]{"Kode", "Nama Alat", "Jenis", "Tarif/Hari", "Status"}, 0);
+        modelAlat = createReadOnlyModel(
+                new String[]{"Kode", "Nama Alat", "Jenis", "Tarif/Hari", "Status"}
+        );
         JTable tabelAlat = new JTable(modelAlat);
         tabelAlat.setRowHeight(28);
+        tabelAlat.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
         JButton btnHapus = new JButton("Hapus Alat Terpilih");
-        btnHapus.setBackground(MERAH);
-        btnHapus.setForeground(Color.WHITE);
+        styleButton(btnHapus, MERAH, Color.WHITE);
 
         btnTambah.addActionListener(e -> {
-            DataStudio.tambahAlat(
-                    txtKode.getText().trim(),
-                    txtNama.getText().trim(),
-                    cmbJenis.getSelectedItem().toString(),
-                    Integer.parseInt(txtTarif.getText().trim())
-            );
+            String kode = txtKode.getText().trim();
+            String nama = txtNama.getText().trim();
+            String jenis = String.valueOf(cmbJenis.getSelectedItem());
+            String tarifText = txtTarif.getText().trim();
+
+            if (kode.isEmpty() || nama.isEmpty() || tarifText.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Kode, nama alat, dan tarif wajib diisi.");
+                return;
+            }
+
+            int tarif;
+            try {
+                tarif = Integer.parseInt(tarifText);
+                if (tarif < 0) {
+                    JOptionPane.showMessageDialog(this, "Tarif tidak boleh negatif.");
+                    return;
+                }
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(this, "Tarif harus berupa angka bulat.");
+                return;
+            }
+
+            DataStudio.tambahAlat(kode, nama, jenis, tarif);
+            txtKode.setText("");
+            txtNama.setText("");
+            txtTarif.setText("");
             refreshTabel();
+            JOptionPane.showMessageDialog(this, "Alat berhasil ditambahkan.");
         });
 
         btnHapus.addActionListener(e -> {
             int row = tabelAlat.getSelectedRow();
-            if (row >= 0) {
-                DataStudio.hapusAlat(modelAlat.getValueAt(row, 0).toString());
+            if (row < 0) {
+                JOptionPane.showMessageDialog(this, "Pilih alat yang ingin dihapus terlebih dahulu.");
+                return;
+            }
+
+            String kode = String.valueOf(modelAlat.getValueAt(row, 0));
+            String status = String.valueOf(modelAlat.getValueAt(row, 4));
+            if ("Dipinjam".equalsIgnoreCase(status)) {
+                JOptionPane.showMessageDialog(this, "Alat yang sedang dipinjam tidak bisa dihapus.");
+                return;
+            }
+
+            int konfirmasi = JOptionPane.showConfirmDialog(
+                    this,
+                    "Hapus alat dengan kode " + kode + "?",
+                    "Konfirmasi Hapus",
+                    JOptionPane.YES_NO_OPTION
+            );
+            if (konfirmasi == JOptionPane.YES_OPTION) {
+                DataStudio.hapusAlat(kode);
                 refreshTabel();
             }
         });
@@ -95,26 +140,36 @@ public class HalamanAdmin extends JFrame {
         tabAlat.add(new JScrollPane(tabelAlat), BorderLayout.CENTER);
         tabAlat.add(btnHapus, BorderLayout.SOUTH);
 
+        // Tab 2: Alat yang Dipinjam
         JPanel tabPinjam = new JPanel(new BorderLayout(12, 12));
         tabPinjam.setBackground(BG_GELAP);
         tabPinjam.setBorder(new EmptyBorder(14, 18, 14, 18));
 
-        modelPinjam = new DefaultTableModel(
-                new String[]{"ID", "Peminjam", "NIM", "Kode Alat", "Nama Alat", "Tgl Pinjam", "Tgl Kembali", "Status"}, 0);
+        modelPinjam = createReadOnlyModel(new String[]{
+                "ID", "Peminjam", "NIM", "Kode Alat", "Nama Alat", "Tgl Pinjam", "Tgl Kembali", "Status"
+        });
         JTable tabelPinjam = new JTable(modelPinjam);
         tabelPinjam.setRowHeight(28);
+        tabelPinjam.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
         JButton btnKembali = new JButton("Konfirmasi Pengembalian");
-        btnKembali.setBackground(HIJAU);
-        btnKembali.setForeground(BG_GELAP);
+        styleButton(btnKembali, HIJAU, BG_GELAP);
 
         btnKembali.addActionListener(e -> {
             int row = tabelPinjam.getSelectedRow();
-            if (row >= 0) {
-                int id = Integer.parseInt(modelPinjam.getValueAt(row, 0).toString());
-                String kode = modelPinjam.getValueAt(row, 3).toString();
+            if (row < 0) {
+                JOptionPane.showMessageDialog(this, "Pilih data peminjaman terlebih dahulu.");
+                return;
+            }
+
+            try {
+                int id = Integer.parseInt(String.valueOf(modelPinjam.getValueAt(row, 0)));
+                String kode = String.valueOf(modelPinjam.getValueAt(row, 3));
                 DataStudio.kembalikanAlat(id, kode);
                 refreshTabel();
+                JOptionPane.showMessageDialog(this, "Pengembalian berhasil dikonfirmasi.");
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(this, "ID peminjaman tidak valid.");
             }
         });
 
@@ -123,20 +178,43 @@ public class HalamanAdmin extends JFrame {
 
         tabs.addTab("Kelola Alat Musik", tabAlat);
         tabs.addTab("Alat yang Dipinjam", tabPinjam);
+        tabs.addChangeListener(e -> refreshTabel());
         add(tabs, BorderLayout.CENTER);
 
         refreshTabel();
     }
 
+    private DefaultTableModel createReadOnlyModel(String[] columns) {
+        return new DefaultTableModel(columns, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+    }
+
+    private void styleButton(JButton button, Color bg, Color fg) {
+        button.setBackground(bg);
+        button.setForeground(fg);
+        button.setFocusPainted(false);
+        button.setOpaque(true);
+    }
+
     private void refreshTabel() {
         modelAlat.setRowCount(0);
-        for (DataStudio.Alat a : DataStudio.daftarAlat) {
-            modelAlat.addRow(new Object[]{a.kode, a.nama, a.jenis, "Rp " + a.tarif, a.status});
+        if (DataStudio.daftarAlat != null) {
+            for (DataStudio.Alat a : DataStudio.daftarAlat) {
+                modelAlat.addRow(new Object[]{a.kode, a.nama, a.jenis, "Rp " + a.tarif, a.status});
+            }
         }
 
         modelPinjam.setRowCount(0);
-        for (DataStudio.Pinjaman p : DataStudio.daftarPinjam) {
-            modelPinjam.addRow(new Object[]{p.id, p.peminjam, p.nim, p.kodeAlat, p.namaAlat, p.tglPinjam, p.tglKembali, p.status});
+        if (DataStudio.daftarPinjam != null) {
+            for (DataStudio.Pinjaman p : DataStudio.daftarPinjam) {
+                modelPinjam.addRow(new Object[]{
+                        p.id, p.peminjam, p.nim, p.kodeAlat, p.namaAlat, p.tglPinjam, p.tglKembali, p.status
+                });
+            }
         }
     }
 }

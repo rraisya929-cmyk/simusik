@@ -15,11 +15,12 @@ public class HalamanLogin extends JFrame {
     public HalamanLogin() {
         setTitle("SIMUSIK - Masuk");
         setSize(980, 580);
+        setMinimumSize(new Dimension(820, 520));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
         setLayout(new GridLayout(1, 2));
 
-        // Kiri
+        // Panel Kiri
         JPanel kiri = new JPanel();
         kiri.setBackground(BG_GELAP);
         kiri.setLayout(new BoxLayout(kiri, BoxLayout.Y_AXIS));
@@ -28,23 +29,31 @@ public class HalamanLogin extends JFrame {
         JLabel judul = new JLabel("SIMUSIK STUDIO");
         judul.setFont(new Font("Segoe UI", Font.BOLD, 34));
         judul.setForeground(CYAN);
+        judul.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JLabel sub = new JLabel("Sistem Peminjaman Alat Musik Studio");
         sub.setFont(new Font("Segoe UI", Font.BOLD, 14));
         sub.setForeground(PUTIH);
+        sub.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JPanel grid = new JPanel(new GridLayout(2, 2, 14, 14));
         grid.setBackground(BG_GELAP);
-        grid.setMaximumSize(new Dimension(400, 170));
+        grid.setMaximumSize(new Dimension(420, 180));
         grid.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        int tersedia = 0, dipinjam = 0;
-        for (DataStudio.Alat a : DataStudio.daftarAlat) {
-            if ("Tersedia".equalsIgnoreCase(a.status)) tersedia++;
-            if ("Dipinjam".equalsIgnoreCase(a.status)) dipinjam++;
+        int total = 0;
+        int tersedia = 0;
+        int dipinjam = 0;
+        if (DataStudio.daftarAlat != null) {
+            total = DataStudio.daftarAlat.size();
+            for (DataStudio.Alat a : DataStudio.daftarAlat) {
+                if (a == null || a.status == null) continue;
+                if ("Tersedia".equalsIgnoreCase(a.status.trim())) tersedia++;
+                if ("Dipinjam".equalsIgnoreCase(a.status.trim())) dipinjam++;
+            }
         }
 
-        grid.add(kotakStat(String.valueOf(DataStudio.daftarAlat.size()), "Total Alat"));
+        grid.add(kotakStat(String.valueOf(total), "Total Alat"));
         grid.add(kotakStat(String.valueOf(tersedia), "Tersedia"));
         grid.add(kotakStat(String.valueOf(dipinjam), "Dipinjam"));
         grid.add(kotakStat("2", "Role (Admin & User)"));
@@ -55,7 +64,7 @@ public class HalamanLogin extends JFrame {
         kiri.add(Box.createVerticalStrut(28));
         kiri.add(grid);
 
-        // Kanan
+        // Panel Kanan
         JPanel kanan = new JPanel();
         kanan.setBackground(BG_PANEL);
         kanan.setLayout(new BoxLayout(kanan, BoxLayout.Y_AXIS));
@@ -64,10 +73,12 @@ public class HalamanLogin extends JFrame {
         JLabel lblMasuk = new JLabel("Masuk");
         lblMasuk.setFont(new Font("Segoe UI", Font.BOLD, 26));
         lblMasuk.setForeground(PUTIH);
+        lblMasuk.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JLabel lblKet = new JLabel("Bebas pakai username apa saja (password opsional)");
         lblKet.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         lblKet.setForeground(REDUP);
+        lblKet.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JTextField txtUser = buatInput("");
         JPasswordField txtPass = new JPasswordField("");
@@ -76,7 +87,10 @@ public class HalamanLogin extends JFrame {
         txtPass.setCaretColor(CYAN);
         txtPass.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         txtPass.setAlignmentX(Component.LEFT_ALIGNMENT);
-        txtPass.setBorder(new CompoundBorder(new LineBorder(new Color(51, 75, 118)), new EmptyBorder(6, 10, 6, 10)));
+        txtPass.setBorder(new CompoundBorder(
+                new LineBorder(new Color(51, 75, 118)),
+                new EmptyBorder(6, 10, 6, 10)
+        ));
 
         JComboBox<String> cmbRole = new JComboBox<>(new String[]{"Peminjam", "Admin"});
         cmbRole.setBackground(BG_INPUT);
@@ -89,23 +103,29 @@ public class HalamanLogin extends JFrame {
         btnMasuk.setForeground(BG_GELAP);
         btnMasuk.setFont(new Font("Segoe UI", Font.BOLD, 14));
         btnMasuk.setFocusPainted(false);
+        btnMasuk.setOpaque(true);
         btnMasuk.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
         btnMasuk.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        btnMasuk.addActionListener(e -> {
+        Runnable prosesMasuk = () -> {
             String u = txtUser.getText().trim();
+            String roleDipilih = String.valueOf(cmbRole.getSelectedItem());
             if (u.isEmpty()) {
-                u = cmbRole.getSelectedItem().toString().equals("Admin") ? "Admin Studio" : "Peminjam";
+                u = "Admin".equals(roleDipilih) ? "Admin Studio" : "Peminjam";
             }
 
-            String roleDipilih = cmbRole.getSelectedItem().toString();
-            if (roleDipilih.equals("Admin") || u.equalsIgnoreCase("admin")) {
+            if ("Admin".equals(roleDipilih) || "admin".equalsIgnoreCase(u)) {
                 new HalamanAdmin().setVisible(true);
             } else {
                 new HalamanPeminjam(u).setVisible(true);
             }
             dispose();
-        });
+        };
+
+        btnMasuk.addActionListener(e -> prosesMasuk.run());
+        txtUser.addActionListener(e -> prosesMasuk.run());
+        txtPass.addActionListener(e -> prosesMasuk.run());
+        getRootPane().setDefaultButton(btnMasuk);
 
         kanan.add(lblMasuk);
         kanan.add(Box.createVerticalStrut(4));
@@ -130,7 +150,10 @@ public class HalamanLogin extends JFrame {
         JPanel p = new JPanel();
         p.setBackground(BG_KARTU);
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-        p.setBorder(new CompoundBorder(new LineBorder(new Color(40, 58, 95)), new EmptyBorder(12, 14, 12, 14)));
+        p.setBorder(new CompoundBorder(
+                new LineBorder(new Color(40, 58, 95)),
+                new EmptyBorder(12, 14, 12, 14)
+        ));
         JLabel a = new JLabel(angka);
         a.setFont(new Font("Segoe UI", Font.BOLD, 22));
         a.setForeground(CYAN);
@@ -157,7 +180,10 @@ public class HalamanLogin extends JFrame {
         f.setCaretColor(CYAN);
         f.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         f.setAlignmentX(Component.LEFT_ALIGNMENT);
-        f.setBorder(new CompoundBorder(new LineBorder(new Color(51, 75, 118)), new EmptyBorder(6, 10, 6, 10)));
+        f.setBorder(new CompoundBorder(
+                new LineBorder(new Color(51, 75, 118)),
+                new EmptyBorder(6, 10, 6, 10)
+        ));
         return f;
     }
 }
